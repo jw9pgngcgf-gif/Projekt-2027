@@ -173,3 +173,28 @@ render();
 </script>
 </body>
 </html>
+<script>
+const importText = document.createElement('button');
+importText.textContent = 'Aufgaben per Text importieren';
+document.getElementById('import').after(importText);
+importText.onclick = () => {
+  const raw = prompt('Kopierte Aufgabendaten einfügen:');
+  if (!raw) return;
+  try {
+    const v = JSON.parse(raw);
+    if (!Array.isArray(v) || v.length !== 12 ||
+        !v.every(x => typeof x.note === 'string' &&
+        Array.isArray(x.a) && x.a.length === 6 &&
+        x.a.every(y => Array.isArray(y) &&
+        y.every(z => typeof z.t === 'string' &&
+        typeof z.d === 'boolean')))) throw Error();
+    if (confirm('Aktuelle Aufgaben ersetzen?')) {
+      s = v;
+      save();
+      render();
+    }
+  } catch {
+    alert('Ungültige Aufgabendaten.');
+  }
+};
+</script>
