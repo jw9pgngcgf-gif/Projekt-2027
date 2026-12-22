@@ -1,0 +1,175 @@
+ 
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Projekt 2027</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px system-ui;background:#f7f7f0;color:#23443b;margin:auto;max-width:760px;padding:22px}
+h1{font-size:36px;margin:8px 0}
+section,article{background:white;border-radius:18px;padding:16px;margin:12px 0}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button,input,textarea{font:inherit;border:1px solid #cbd8ce;border-radius:10px;padding:10px}
+button{background:white;color:inherit;cursor:pointer}
+button.active{background:#cce8d6}
+progress{width:100%;accent-color:#37866b}
+label{display:flex;align-items:center;gap:8px;margin:10px 0}
+label input[type=text]{flex:1;min-width:0;background:white}
+input[type=checkbox]{width:22px;height:22px;accent-color:#37866b}
+textarea{width:100%}
+small{display:block}
+h3{margin:0 0 10px}
+</style>
+</head>
+<body>
+<header>
+<small>MEIN JAHR · 2027</small>
+<h1>Projekt 2027.</h1>
+Ein neues Kapitel. Schritt für Schritt.
+</header>
+<section id="year"></section>
+<nav id="months"></nav>
+<main id="detail"></main>
+<section>
+<button id="export">Datensicherung</button>
+<button id="import">Importieren</button>
+<input type="file" id="file" hidden accept=".json">
+<small>Einträge bleiben in diesem Browser. Sichere sie regelmäßig.</small>
+</section>
+<script>
+const M='Januar Februar März April Mai Juni Juli August September Oktober November Dezember'.split(' ');
+const A=['Gesundheit & Fitness','Ernährung','Alltagsstruktur','Selbstständigkeit & Einkommen','Soziales & Erlebnisse','Führerschein'];
+const C=['#dcefe1','#ffecd3','#fff3c6','#e5e4fa','#dceef8','#f8e1e8'];
+
+let s;
+try{s=JSON.parse(localStorage.getItem('p2027'))}catch{}
+if(!Array.isArray(s)||s.length!==12)
+s=M.map(()=>({a:A.map(()=>[]),note:''}));
+
+let m=0;
+const $=id=>document.getElementById(id);
+
+function save(){
+try{localStorage.setItem('p2027',JSON.stringify(s))}
+catch{alert('Speichern nicht möglich. Bitte Datensicherung verwenden.')}
+}
+
+function stats(arr){
+let t=arr.flatMap(x=>x.a.flat()).filter(x=>x.t.trim());
+let d=t.filter(x=>x.d).length;
+return [t.length?Math.round(d/t.length*100):0,d,t.length];
+}
+
+function bar([p,d,n]){
+return '<b>'+p+' %</b><progress max="100" value="'+p+'"></progress><small>'+d+' erledigt · '+(n-d)+' offen</small>';
+}
+
+function summary(){
+$('year').innerHTML='<h3>Jahresfortschritt</h3>'+bar(stats(s));
+$('months').replaceChildren();
+M.forEach((v,i)=>{
+let b=document.createElement('button');
+b.className=i===m?'active':'';
+b.textContent=v+' · '+stats([s[i]])[0]+' %';
+b.onclick=()=>{m=i;render()};
+$('months').append(b);
+});
+$('monthstats').innerHTML=bar(stats([s[m]]));
+document.querySelectorAll('[data-area]').forEach((e,i)=>{
+e.innerHTML=bar(stats([{a:[s[m].a[i]]}]));
+});
+}
+
+function render(){
+let root=$('detail');
+root.innerHTML='<section><h2>'+M[m]+'</h2><div id="monthstats"></div></section>';
+
+A.forEach((a,i)=>{
+let box=document.createElement('article');
+box.style.background=C[i];
+box.innerHTML='<h3>'+a+'</h3><div data-area></div>';
+
+s[m].a[i].forEach((x,j)=>{
+let l=document.createElement('label');
+let c=document.createElement('input');
+let t=document.createElement('input');
+let b=document.createElement('button');
+
+c.type='checkbox';
+c.checked=x.d;
+c.onchange=()=>{x.d=c.checked;save();summary()};
+
+t.type='text';
+t.value=x.t;
+t.placeholder='Meine Aufgabe';
+t.oninput=()=>{x.t=t.value;save();summary()};
+
+b.textContent='×';
+b.setAttribute('aria-label','Aufgabe löschen');
+b.onclick=()=>{
+s[m].a[i].splice(j,1);
+save();
+render();
+};
+
+l.append(c,t,b);
+box.append(l);
+});
+
+let b=document.createElement('button');
+b.textContent='+ Aufgabe';
+b.onclick=()=>{
+s[m].a[i].push({t:'',d:false});
+save();
+render();
+};
+box.append(b);
+root.append(box);
+});
+
+let n=document.createElement('section');
+n.innerHTML='<h3>Monatsrückblick</h3><textarea rows="4" placeholder="Was lief gut? Was möchte ich ändern?"></textarea>';
+n.querySelector('textarea').value=s[m].note;
+n.querySelector('textarea').oninput=e=>{
+s[m].note=e.target.value;
+save();
+};
+root.append(n);
+summary();
+}
+
+$('export').onclick=()=>{
+let a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
+a.download='projekt-2027-backup.json';
+a.click();
+setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+
+$('import').onclick=()=>$('file').click();
+
+$('file').onchange=async e=>{
+try{
+let v=JSON.parse(await e.target.files[0].text());
+if(!Array.isArray(v)||v.length!==12||!v.every(x=>
+typeof x.note==='string'&&
+Array.isArray(x.a)&&x.a.length===6&&
+x.a.every(y=>Array.isArray(y)&&
+y.every(z=>typeof z.t==='string'&&typeof z.d==='boolean'))
+))throw Error();
+
+if(confirm('Aktuelle Einträge ersetzen?')){
+s=v;
+save();
+render();
+}
+}catch{alert('Ungültige Sicherung')}
+};
+
+render();
+</script>
+</body>
+</html>
